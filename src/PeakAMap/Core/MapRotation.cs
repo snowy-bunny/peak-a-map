@@ -9,16 +9,13 @@ namespace PeakAMap.Core;
 [Serializable]
 public class MapRotation
 {
-    // Hard-coded map indices with open tomb to speed up loading
-    private readonly HashSet<int> _openTombMaps = new HashSet<int>()
-    {
-        2, 4, 9, 16, 17, 20, 25, 31, 36, 37, 40, 46, 49, 50, 56, 58, 62, 72, 81, 84, 87, 88, 92, 97,
-        98, 103, 107, 115, 118, 120, 122, 123, 131, 149, 152, 156, 162, 175, 189, 192, 198, 200
-    };
-
     public string BuildVersion;
 
     public List<BiomeInfo>?[] MapBiomes;
+
+    private static char s_separator1 = '|';
+
+    private static char s_separator2 = ',';
 
     public List<BiomeInfo>? this[int i]
     {
@@ -56,6 +53,109 @@ public class MapRotation
         }
     }
 
+    public static MapRotation FromShortened(string text)
+    {
+        string[] separators = ["\r\n", "\r", "\n"];
+        string[] mapsText = text.Split(separators, StringSplitOptions.RemoveEmptyEntries);
+
+        MapRotation mapRotation = new();
+        mapRotation.MapBiomes = new List<BiomeInfo>[mapsText.Length];
+
+        for (int i = 0; i < mapsText.Length; i++)
+        {
+            if (mapsText[i] == "null")
+            {
+                mapRotation.MapBiomes[i] = null;
+                continue;
+            }
+
+            List<BiomeInfo> mapInfo = new();
+            string[] biomesAndVariants = mapsText[i].Split(s_separator1);
+
+            Biome.BiomeType[] biomeTypes = ParseBiomeTypes(biomesAndVariants[0]);
+            string[] variants = ParseVariants(biomesAndVariants[1]);
+            bool[] openTomb = ParseOpenTomb(biomesAndVariants[2]);
+
+            if (biomeTypes.Length != variants.Length)
+            {
+                Plugin.Log.LogWarning("Differing number of biomes and variants found.");
+            }
+
+            for (int j = 0; j < biomeTypes.Length; j++)
+            {
+                mapInfo.Add(new BiomeInfo(biomeTypes[j], variants[j], openTomb[j]));
+            }
+
+            mapRotation.MapBiomes[i] = mapInfo;
+        }
+
+        return mapRotation;
+    }
+
+    public static string ToShortened(MapRotation mapRotation)
+    {
+        string text = "";
+        for (int i = 0; i < mapRotation.Length; i++)
+        {
+            if (mapRotation[i] == null)
+            {
+                text += "null\n";
+                continue;
+            }
+
+            string biomes = "";
+            string variants = "";
+            string openTombs = "";
+
+            for (int j = 0; j < mapRotation[i].Count; j++)
+            {
+                if (j > 0)
+                {
+                    biomes += s_separator2;
+                    variants += s_separator2;
+                    openTombs += s_separator2;
+                }
+
+                biomes += (int)(mapRotation[i][j].biomeType);
+                variants += mapRotation[i][j].Variant;
+                openTombs += mapRotation[i][j].OpenTomb;
+            }
+
+            text += $"{biomes}{s_separator1}{variants}{s_separator1}{openTombs}\n";
+        }
+
+        return text;
+    }
+
+    private static Biome.BiomeType[] ParseBiomeTypes(string text)
+    {
+        string[] biomesStr = text.Split(s_separator2);
+        Biome.BiomeType[] biomeTypes = new Biome.BiomeType[biomesStr.Length];
+        for (int i = 0; i < biomesStr.Length; i++)
+        {
+            biomeTypes[i] = (Biome.BiomeType)int.Parse(biomesStr[i]);
+        }
+
+        return biomeTypes;
+    }
+
+    private static string[] ParseVariants(string text)
+    {
+        return text.Split(s_separator2);
+    }
+
+    private static bool[] ParseOpenTomb(string text)
+    {
+        string[] openTombStr = text.Split(s_separator2);
+        bool[] openTombs = new bool[openTombStr.Length];
+        for (int i = 0; i < openTombStr.Length; i++)
+        {
+            openTombs[i] = bool.Parse(openTombStr[i]);
+        }
+
+        return openTombs;
+    }
+
     internal List<BiomeInfo>? FillBiomesInfoFromMapBaker(int index)
     {
         List<BiomeInfo> biomesInfo = [];
@@ -65,9 +165,14 @@ public class MapRotation
         {
             Biome.BiomeType biomeType = biomeResult.biomeTypes[i];
             string variant = biomeResult.variantNames[i];
-            bool openTomb = (biomeType == Biome.BiomeType.Mesa) && _openTombMaps.Contains(index);
 
-            biomesInfo.Add(new BiomeInfo(biomeType, variant, openTomb));
+            // Skip for maps with Mesa to indicate loading needed to find full info
+            if (biomeType == Biome.BiomeType.Mesa)
+            {
+                return null;
+            }
+
+            biomesInfo.Add(new BiomeInfo(biomeType, variant, null));
         }
 
         MapBiomes[index] = biomesInfo;
@@ -101,7 +206,7 @@ public class MapRotation
                 Transform child = mapObject.transform.GetChild(j);
                 for (int k = 0; k < child.childCount; k++)
                 {
-                    if (child.GetChild(k).gameObject.activeInHierarchy && 
+                    if (child.GetChild(k).gameObject.activeInHierarchy &&
                         child.GetChild(k).TryGetComponent(out Biome biome))
                     {
                         biomesInfo.Add(new BiomeInfo(biome, FindVariant(biome), CheckOpenTomb(biome)));
