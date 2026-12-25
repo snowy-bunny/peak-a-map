@@ -3,7 +3,7 @@
 **Find out details such as the biomes, biome variants, and whether the Tomb is open for the current map rotation. Then select a map to play with an in-game UI.** 
 
 PeakAMap searches for details of each map and lets players pick one to play. **There shouldn't be, but there may be inaccuracies.** For performance reasons, the loading and searching is done beforehand, and the data is included in PeakAMap.
-> NOTE: In previous versions, PeakAMap allowed users to preload the data themselves whenever the map rotation changed. However, now that the map rotation is permanent, this feature has been removed. Instead, any data that needs to be preloaded is hardcoded into PeakAMap to improve loading times.
+> NOTE: In previous versions, PeakAMap allowed users to preload the data themselves whenever the map rotation changed. However, now that the map rotation is permanent, this feature has been removed.
 
 ## Features
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2] - 2026-12-25
+
+### Changed
+
+- Swap to reading from a shortened data file due to map rotation changes.
+
 ## [1.3.1] - 2026-11-02
 
 ### Added
